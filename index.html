@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:">
+<title>Training</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Training">
+<meta name="theme-color" content="#1546b8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="stijl.css">
+</head>
+<body>
+<div id="balk" role="status"></div>
+<main id="app"></main>
+<div id="melding" role="status" hidden></div>
+<div id="timer" hidden><span id="tijd" role="timer"></span><button id="stop" type="button">Stop</button></div>
+<nav aria-label="Schermen"><div id="nav"></div></nav>
+<noscript>Deze app heeft JavaScript nodig.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
