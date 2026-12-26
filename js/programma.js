@@ -1,0 +1,90 @@
+// Eigen startschema (zie ontwerp, bijlage). Startgewichten vult de gebruiker zelf in.
+const lateral = { naam: 'Cable lateral raise', sets: 2, lo: 10, hi: 15, rir: 0, rust: 1.5, spier: 'Zijschouder', stap: 1, kg: null, soort: 'gewoon',
+    tip: 'Kabel op polshoogte, zodat de spanning onderaan al begint.',
+    alt: ['Dumbbell lateral raise', 'Machine lateral raise'] };
+const triceps = { naam: 'Overhead cable extension', sets: 2, lo: 10, hi: 12, rir: 0, rust: 1.5, spier: 'Triceps', stap: 2.5, kg: null, soort: 'gewoon',
+    tip: 'Laat je ellebogen ver buigen voor een diepe rek.',
+    alt: ['Skull crusher', 'Triceps pushdown'] };
+const biceps = { naam: 'Bayesian cable curl', sets: 2, lo: 10, hi: 12, rir: 0, rust: 1.5, spier: 'Biceps', stap: 1, kg: null, soort: 'gewoon',
+    tip: 'Arm licht achter je romp, volledig strekken.',
+    alt: ['Incline dumbbell curl', 'Preacher curl'] };
+const kuiten = { naam: 'Standing calf raise', sets: 2, lo: 10, hi: 12, rir: 0, rust: 1.5, spier: 'Kuiten', stap: 2.5, kg: null, soort: 'gewoon',
+    tip: 'Eén tel pauze onderaan in de rek.',
+    alt: ['Leg press calf raise', 'Seated calf raise'] };
+const buik = { naam: 'Cable crunch', sets: 2, lo: 10, hi: 12, rir: 0, rust: 1.5, spier: 'Buik', stap: 2.5, kg: null, soort: 'gewoon',
+    tip: 'Rol je rug op, trek niet met je heupen.',
+    alt: ['Machine crunch', 'Hanging leg raise'] };
+
+export const STANDAARD = [
+  { id: 'u1', naam: 'Upper 1', focus: 'zwaar benchen', dag: 0, oef: [
+    { naam: 'Bench press: topset', sets: 1, lo: 5, hi: 8, rir: 1, rust: 4, spier: 'Borst', stap: 2.5, kg: null, soort: 'topset',
+    tip: 'Eén zware set. Laat de stang gecontroleerd zakken en gebruik safeties of een spotter.',
+    alt: [] },
+    { naam: 'Bench press: back-off', sets: 2, lo: 8, hi: 10, rir: 1, rust: 3, spier: 'Borst', stap: 2.5, kg: null, soort: 'backoff',
+    tip: '10% lichter dan je topset, zelfde techniek.',
+    alt: [] },
+    { naam: 'Chest-supported row', sets: 2, lo: 8, hi: 10, rir: 1, rust: 2.5, spier: 'Rug', stap: 2.5, kg: null, soort: 'gewoon',
+    tip: 'Borst blijft op het kussen. Laat je schouderbladen vooraan los.',
+    alt: ['Machine row', 'Dumbbell row'] },
+    { naam: 'Pull-ups', sets: 2, lo: 6, hi: 10, rir: 1, rust: 2.5, spier: 'Rug', stap: 2.5, kg: 0, soort: 'eigen',
+    tip: 'Volledig uithangen. Het getal is extra gewicht aan je riem.',
+    alt: ['Lat pulldown', 'Assisted pull-up'], hulp: ['Assisted pull-up'] },
+    lateral,
+    triceps,
+    biceps
+  ] },
+  { id: 'l1', naam: 'Lower 1', focus: 'zwaarste beendag', dag: 1, oef: [
+    { naam: 'Hack squat', sets: 2, lo: 6, hi: 8, rir: 1, rust: 3, spier: 'Quads', stap: 5, kg: null, soort: 'gewoon',
+    tip: 'Zo diep als je met controle kunt.',
+    alt: ['Smith machine squat', 'Barbell squat', 'Leg press'] },
+    { naam: 'Romanian deadlift', sets: 2, lo: 8, hi: 10, rir: 1, rust: 3, spier: 'Hamstrings', stap: 2.5, kg: null, soort: 'gewoon',
+    tip: 'Heupen naar achter, stop als je rug zou bollen.',
+    alt: ['Dumbbell RDL', '45° back extension'] },
+    { naam: 'Seated leg curl', sets: 2, lo: 8, hi: 10, rir: 0, rust: 2, spier: 'Hamstrings', stap: 2.5, kg: null, soort: 'gewoon',
+    tip: 'Leun licht voorover voor meer rek.',
+    alt: ['Lying leg curl'] },
+    { naam: 'Leg extension', sets: 2, lo: 10, hi: 12, rir: 0, rust: 1.5, spier: 'Quads', stap: 2.5, kg: null, soort: 'gewoon',
+    tip: 'Zitting iets achteruit, onderaan volledig buigen.',
+    alt: ['Sissy squat'] },
+    kuiten,
+    buik
+  ] },
+  { id: 'u2', naam: 'Upper 2', focus: 'incline en rug', dag: 3, oef: [
+    { naam: 'Incline dumbbell press', sets: 2, lo: 6, hi: 8, rir: 1, rust: 3, spier: 'Borst', stap: 2, kg: null, soort: 'gewoon',
+    tip: 'Bank op 30 tot 45°. Gewicht per hand.',
+    alt: ['Incline machine press', 'Incline Smith press'] },
+    { naam: 'Lat pulldown', sets: 2, lo: 8, hi: 10, rir: 1, rust: 2, spier: 'Rug', stap: 2.5, kg: null, soort: 'gewoon',
+    tip: 'Bovenaan volledig strekken.',
+    alt: ['Pull-ups met band', 'Single-arm pulldown'] },
+    { naam: 'Seated cable fly', sets: 2, lo: 10, hi: 12, rir: 0, rust: 1.5, spier: 'Borst', stap: 2.5, kg: null, soort: 'gewoon',
+    tip: 'Laat je borst achteraan goed rekken.',
+    alt: ['Pec deck', 'Dumbbell fly'] },
+    { naam: 'Seated cable row', sets: 2, lo: 10, hi: 12, rir: 0, rust: 2, spier: 'Rug', stap: 2.5, kg: null, soort: 'gewoon',
+    tip: 'Schouderbladen vooraan los, daarna samen.',
+    alt: ['Machine row', 'Meadows row'] },
+    lateral,
+    triceps,
+    biceps
+  ] },
+  { id: 'l2', naam: 'Lower 2', focus: 'kort en lichter', dag: 4, oef: [
+    { naam: 'Smith machine squat', sets: 2, lo: 8, hi: 10, rir: 2, rust: 3, spier: 'Quads', stap: 5, kg: null, soort: 'gewoon',
+    tip: 'Bewust één rep verder van falen, zodat je benen fris blijven voor je lange loop.',
+    alt: ['Leg press', 'Bulgarian split squat'] },
+    { naam: 'Seated leg curl', sets: 2, lo: 10, hi: 12, rir: 1, rust: 2, spier: 'Hamstrings', stap: 2.5, kg: null, soort: 'gewoon',
+    tip: 'Rustig laten terugkomen, niet laten vallen.',
+    alt: ['Lying leg curl'] },
+    kuiten,
+    buik
+  ] },
+];
+
+/** Week binnen het blok van 6 weken. */
+export const blokWeek = week => ((week - 1) % 6 + 6) % 6 + 1;
+export const doelRir = (oef, bw) => (bw === 1 ? 3 : bw === 2 ? 2 : bw === 6 ? 4 : oef.rir);
+export const aantalSets = (oef, bw) => (bw === 6 ? Math.ceil(oef.sets / 2) : oef.sets);
+export const rekPartials = (oef, bw) => bw === 5 && oef.rir === 0;
+export function setsPerSpier(dagen) {
+  const uit = {};
+  for (const d of dagen) for (const o of d.oef) uit[o.spier] = (uit[o.spier] || 0) + o.sets;
+  return uit;
+}
