@@ -1,8 +1,8 @@
 import { el, knop, kaart, mut, nl, datumTekst, DAGEN, DAGNAMEN, bevestigKnop, getalUit, meld, plak, startTimer, stopTimer, logVoor, kgVoor } from '../ui.js';
 import { dagIndex, maandagVan, plusDagen } from '../datum.js';
 import { aantalSets, alleNamen, doelRir, extraOef, kaleNaam, metSoort, rekPartials, varianten } from '../programma.js';
-import { eenRM, isHulp, opwarmen, volgende } from '../kracht.js';
-import { EXTRA, blokWeekOp, dagPlan, extraDag, isKlaar, laatsteMeting, logSleutel, loopCfg, oefNaam, ruimSessie, staatErAl, verwijderOef, vinkAf, voegMetingen, voegOefToe, volgtTopset, vorigeLog, wissel, zetLoop } from '../toestand.js';
+import { eenRM, isHulp, opwarmen, setKg, volgende } from '../kracht.js';
+import { EXTRA, blokWeekOp, dagPlan, extraDag, isKlaar, laatsteMeting, logSleutel, loopCfg, oefNaam, ruimSessie, staatErAl, verwijderOef, vinkAf, voegMetingen, voegOefToe, volgtTopset, vorigeLog, wissel, zetKg, zetLoop, zetSetKg } from '../toestand.js';
 import { wandelen } from '../doelen.js';
 import { blokWeekVoor } from '../lopen.js';
 
@@ -68,6 +68,7 @@ function advies(t, oef, naam, log, kg) {
   if (isKlaar(log) && oef.soort !== 'backoff') {
     const v = volgende(oef, log, hulp), r = { omhoog: ['Volgende keer ' + nl(v.kg) + ' kg', `Je zit bovenaan ${oef.lo}–${oef.hi} reps. Begin weer rond ${oef.lo}.`],
       zelfde: ['Volgende keer weer ' + nl(v.kg) + ' kg', 'Probeer één rep meer per set.'],
+      gemengd: ['Volgende keer ' + nl(v.kg) + ' kg', 'Probeer dat gewicht op al je sets.'],
       lichter: ['Volgende keer ' + nl(v.kg) + ' kg', `Je zat onder ${oef.lo} reps, dus iets lichter.`],
       minderhulp: v.kg ? ['Volgende keer ' + nl(v.kg) + ' kg hulp', 'Je wordt sterker, dus iets minder hulp.'] : ['Klaar voor gewone pull-ups', 'Wissel volgende keer terug.'],
       meerhulp: ['Volgende keer ' + nl(v.kg) + ' kg hulp', `Je zat onder ${oef.lo} reps, dus iets meer hulp.`],
@@ -98,6 +99,11 @@ function wisselKeuze(ctx, dag, van, i) {
     zelf.hidden = false; veld.focus();
   } }, keuzes.map(n => el('option', { value: n, selected: n === naam }, kaleNaam(n))), el('option', { value: '' }, 'Zelf intypen…'))), zelf);
 }
+
+/** '40 kg × 12, 10' of, bij verschillende gewichten, '40 kg × 12, 35 kg × 10'. */
+const setsTekst = l => l.reps.map((r, j) => (j && setKg(l, j) === setKg(l, j - 1) ? r : `${nl(setKg(l, j))} kg × ${r}`)).join(', ');
+/** Toont in elk setveld het gewicht dat nu geldt. */
+const vulSets = (c, log, kg) => c.querySelectorAll('[data-setkg]').forEach((v, j) => { v.value = log.kgs?.[j] ?? kg ?? ''; });
 
 /** Voegt een oefening toe aan deze ene training. */
 function toevoegen(ctx, dag, van) {
@@ -135,17 +141,23 @@ function oefening(ctx, dag, van, i) {
   const kgVeld = el('input', { type: 'number', inputmode: 'decimal', min: 0, max: 1000, step: 'any', value: kg ?? '', placeholder: 'kies', id: `${f}kg`, 'data-focus': `${f}kg`, 'data-kg': i,
     oninput: () => {
       const v = getalUit(kgVeld); if (v === null && kgVeld.value !== '') return;
-      zet(l => { l.kg = v; }); warm.textContent = opwarmTekst(v);
+      const oud = kgVoor(ctx.t, van, dag, i, logVoor(ctx.t, van, dag, i, sets, rir, bw));
+      zet(l => zetKg(l, v, oud)); vulSets(c, ctx.t.trainingen[sleutel], v); warm.textContent = opwarmTekst(v);
       const volgendVeld = dag.oef[i + 1]?.soort === 'backoff' && c.nextElementSibling?.querySelector('[data-kg]');
-      if (volgendVeld) { const l2 = logVoor(ctx.t, van, dag, i + 1, 0, 0, bw); if (l2.kg === null) volgendVeld.value = kgVoor(ctx.t, van, dag, i + 1, l2) ?? ''; }
+      if (volgendVeld) { const l2 = logVoor(ctx.t, van, dag, i + 1, 0, 0, bw); if (l2.kg === null) { const k = kgVoor(ctx.t, van, dag, i + 1, l2); volgendVeld.value = k ?? ''; vulSets(c.nextElementSibling, l2, k); } }
     } });
   const rijen = log.reps.map((r, j) => {
     const veld = el('input', { type: 'number', inputmode: 'numeric', min: 0, max: 100, step: 1, value: r ?? '', placeholder: oef.lo === oef.hi ? oef.lo : `${oef.lo}–${oef.hi}`, 'aria-label': `${naam}, reps in set ${j + 1}`, 'data-focus': `${f}r${j}`,
       oninput: () => { const v = getalUit(veld); if (v === null && veld.value !== '') return; zet(l => { l.reps[j] = v; if (v === null) l.klaar[j] = false; }); } });
     const klaar = log.klaar[j];
-    return el('div', { class: 'srow' }, el('span', {}, `Set ${j + 1}`), veld, el('span', {}, 'reps'), knop(klaar ? '✓ Klaar' : 'Klaar', () => {
-      const nu = logVoor(ctx.t, van, dag, i, sets, rir, bw), gewicht = kgVoor(ctx.t, van, dag, i, nu);
+    // Bij één set is het gewicht van de oefening genoeg.
+    const eigenKg = log.reps.length > 1 && el('input', { type: 'number', inputmode: 'decimal', min: 0, max: 1000, step: 'any', value: log.kgs?.[j] ?? kg ?? '', placeholder: 'kg', 'aria-label': `${naam}, gewicht in set ${j + 1}`, 'data-focus': `${f}g${j}`, 'data-setkg': j,
+      oninput: () => { const v = getalUit(eigenKg); if (v === null && eigenKg.value !== '') return; zet(l => zetSetKg(l, j, v)); },
+      onchange: () => { if (eigenKg.value === '' && eigenKg.validity.valid) { const l = logVoor(ctx.t, van, dag, i, sets, rir, bw); eigenKg.value = kgVoor(ctx.t, van, dag, i, l) ?? ''; } } });
+    return el('div', { class: `srow${eigenKg ? ' metkg' : ''}` }, el('span', {}, `Set ${j + 1}`), eigenKg, eigenKg && el('span', {}, 'kg ×'), veld, !eigenKg && el('span', {}, 'reps'), knop(klaar ? '✓ Klaar' : 'Klaar', () => {
+      const nu = logVoor(ctx.t, van, dag, i, sets, rir, bw), gewicht = kgVoor(ctx.t, van, dag, i, nu) ?? nu.kgs?.[j] ?? null;
       if (gewicht === null || !kgVeld.validity.valid) { meld('Vul eerst een gewicht in.'); kgVeld.focus(); return; }
+      if (eigenKg && !eigenKg.validity.valid) { meld('Dit gewicht klopt niet.'); eigenKg.focus(); return; }
       if (nu.reps[j] === null || !veld.validity.valid) { meld('Vul eerst je reps in.'); veld.focus(); return; }
       const aan = !nu.klaar[j];
       if (aan) startTimer(oef.rust * 60); else stopTimer();
@@ -154,7 +166,7 @@ function oefening(ctx, dag, van, i) {
   });
   const c = kaart(el('h3', {}, naam), mut(`${log.reps.length} ${log.reps.length === 1 ? 'set' : 'sets'} · ${oef.lo === oef.hi ? oef.lo : `${oef.lo}–${oef.hi}`} reps · ${rir} RIR · ${nl(oef.rust)} min rust`),
     naam !== oef.naam ? el('p', { class: 'cue' }, `Alternatief voor ${kaleNaam(oef.naam)}.`) : oef.tip && el('p', { class: 'cue' }, oef.tip),
-    vorige && mut(`${datumTekst(vorige.datum)}: ${nl(vorige.kg)} kg × ${vorige.reps.join(', ')}`),
+    vorige && mut(`${datumTekst(vorige.datum)}: ${setsTekst(vorige)}`),
     el('div', { class: 'row kg' }, el('label', { for: `${f}kg` }, hulp ? 'Hulpgewicht' : oef.soort === 'eigen' && naam === oef.naam ? 'Extra gewicht' : 'Gewicht'), el('span', {}, kgVeld, ' kg')),
     warm, rijen, rekPartials(oef, bw) && el('p', { class: 'next' }, el('b', {}, 'Laatste set: '), 'na je laatste volledige rep nog halve reps in de gerekte stand.'),
     advies(t, oef, naam, log, kg),

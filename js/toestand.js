@@ -89,7 +89,7 @@ export function importeer(tekst) {
   eis(waarden(t.extra, l => Array.isArray(l) && l.every(o => geldigeOef(o, 0) && o.extra === true)));
   eis(waarden(t.wissels, str) && waarden(t.verplaatst, x => x === 'overgeslagen' || isDatum(x)));
   eis(waarden(t.trainingen, l => obj(l) && numOfNull(l.kg) && Array.isArray(l.reps) && l.reps.every(numOfNull)
-    && Array.isArray(l.klaar) && l.klaar.length === l.reps.length && num(l.rir) && num(l.week)));
+    && Array.isArray(l.klaar) && l.klaar.length === l.reps.length && (l.kgs === undefined || (Array.isArray(l.kgs) && l.kgs.length === l.reps.length && l.kgs.every(numOfNull))) && num(l.rir) && num(l.week)));
   eis(waarden(t.sessies, s => obj(s) && geldigeDag(s.dag) && num(s.bw)) && waarden(t.loops, l => obj(l) && num(l.km)));
   eis(Object.entries(t.metingen).every(([k, m]) => Object.hasOwn(GRENZEN, k) && obj(m) && waarden(m, num)));
   eis(t.laatsteBackup === null || isDatum(t.laatsteBackup));
@@ -168,6 +168,16 @@ export function vinkAf(t, { dag, van, i, sets, rir, bw, j, kg, reps, aan }) {
   if (aan) t.sessies[sessie] ??= { bw, dag: { ...structuur(dag), oef: dag.oef.filter(o => !o.extra).map((o, n) => ({ ...structuur(o), gekozen: oefNaam(t, dag, n) })) } };
   else ruimSessie(t, sessie);
 }
+/** Gewicht voor de hele oefening. Sets die al klaar zijn, houden het gewicht waarmee je ze deed. */
+export function zetKg(l, kg, oud) {
+  if (l.klaar.some(Boolean)) {
+    l.kgs ??= l.reps.map(() => null);
+    l.klaar.forEach((k, j) => { if (k) l.kgs[j] ??= oud; });
+  }
+  l.kg = kg;
+}
+/** Eigen gewicht voor één set; null volgt weer de oefening. */
+export function zetSetKg(l, j, kg) { (l.kgs ??= l.reps.map(() => null))[j] = kg; }
 /** Een training zonder enige afgevinkte set is niet gedaan. */
 export function ruimSessie(t, sessie) {
   if (!Object.entries(t.trainingen).some(([k, x]) => k.startsWith(`${sessie}|`) && x.klaar.some(Boolean))) delete t.sessies[sessie];
