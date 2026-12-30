@@ -1,5 +1,5 @@
 import { dagIndex, isDatum, vandaag, verschil, weekNr } from './datum.js';
-import { STANDAARD } from './programma.js';
+import { STANDAARD, kaleNaam, metSoort } from './programma.js';
 import { volgende, backoffKg, isHulp } from './kracht.js';
 import { blokWeekVoor, gymIds, loopKm } from './lopen.js';
 import { GRENZEN, voegToe } from './invoer.js';
@@ -150,9 +150,20 @@ export function vinkAf(t, { dag, van, i, sets, rir, bw, j, kg, reps, aan }) {
 export function ruimSessie(t, sessie) {
   if (!Object.entries(t.trainingen).some(([k, x]) => k.startsWith(`${sessie}|`) && x.klaar.some(Boolean))) delete t.sessies[sessie];
 }
+/** Hoort deze back-off bij de topset erboven? Na een aparte wissel niet meer. */
+export const volgtTopset = (t, dag, i) => dag.oef[i]?.soort === 'backoff' && kaleNaam(oefNaam(t, dag, i)) === kaleNaam(oefNaam(t, dag, i - 1));
+/** Staat deze oefening die dag al op een andere plaats? Dan zouden ze hetzelfde logboek delen. */
+export const staatErAl = (t, dag, i, naam) => dag.oef.some((_, n) => n !== i && oefNaam(t, dag, n).toLowerCase() === naam.toLowerCase());
+/** Wisselt een oefening. Een back-off volgt zijn topset, behalve vandaag als hij al begonnen is. */
 export function wissel(t, van, dag, i, naam) {
+  const volgt = volgtTopset(t, dag, i + 1);
+  const begonnen = volgt && t.trainingen[logSleutel(van, dag.id, oefNaam(t, dag, i + 1))]?.klaar.some(Boolean);
+  zetWissel(t, van, dag, i, naam);
+  if (volgt) zetWissel(t, van, dag, i + 1, metSoort(dag.oef[i + 1], naam), !begonnen);
+}
+function zetWissel(t, van, dag, i, naam, ookVandaag = true) {
   const nu = t.schema.find(d => d.id === dag.id)?.oef[i], k = `${dag.id}.${i}`, sessie = t.sessies[`${van}|${dag.id}`];
-  if (sessie) sessie.dag.oef[i].gekozen = naam;
+  if (sessie && ookVandaag) sessie.dag.oef[i].gekozen = naam;
   if (nu?.naam !== dag.oef[i].naam) return;
   if (naam === nu.naam) delete t.wissels[k]; else t.wissels[k] = naam;
 }
@@ -177,7 +188,7 @@ export function vorigeLog(t, dagId, naam, voor) {
 }
 export function startKg(t, dagId, i, datum) {
   const dag = zoekDag(t, dagId, datum), oef = dag.oef[i];
-  if (oef.soort === 'backoff') {
+  if (volgtTopset(t, dag, i)) {
     const top = t.trainingen[logSleutel(datum, dagId, oefNaam(t, dag, i - 1))]?.kg ?? startKg(t, dagId, i - 1, datum);
     return top === null ? null : backoffKg(top);
   }

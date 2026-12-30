@@ -1,8 +1,8 @@
 import { el, knop, kaart, mut, nl, datumTekst, DAGEN, DAGNAMEN, getalUit, meld, plak, startTimer, stopTimer, logVoor, kgVoor } from '../ui.js';
 import { dagIndex, maandagVan, plusDagen } from '../datum.js';
-import { aantalSets, doelRir, rekPartials } from '../programma.js';
+import { aantalSets, doelRir, kaleNaam, metSoort, rekPartials, varianten } from '../programma.js';
 import { eenRM, isHulp, opwarmen, volgende } from '../kracht.js';
-import { blokWeekOp, dagPlan, isKlaar, laatsteMeting, logSleutel, loopCfg, oefNaam, ruimSessie, vinkAf, voegMetingen, vorigeLog, wissel, zetLoop } from '../toestand.js';
+import { blokWeekOp, dagPlan, isKlaar, laatsteMeting, logSleutel, loopCfg, oefNaam, ruimSessie, staatErAl, vinkAf, voegMetingen, volgtTopset, vorigeLog, wissel, zetLoop } from '../toestand.js';
 import { wandelen } from '../doelen.js';
 import { blokWeekVoor } from '../lopen.js';
 
@@ -79,13 +79,33 @@ function advies(t, oef, naam, log, kg) {
   return el('div', { 'aria-live': 'polite' }, uit);
 }
 
+/** Lijst met alternatieven, plus een veld om zelf een oefening in te typen. */
+function wisselKeuze(ctx, dag, van, i) {
+  const { t } = ctx, oef = dag.oef[i], naam = oefNaam(t, dag, i), f = `${van}${dag.id}${i}`;
+  const lijst = varianten(oef), keuzes = [...new Set([...lijst, naam])].filter(n => n === naam || !staatErAl(t, dag, i, n));
+  const doe = n => ctx.wijzig(x => wissel(x, van, dag, i, n));
+  const veld = el('input', { type: 'text', maxlength: 50, placeholder: 'Naam van de oefening', 'aria-label': `Andere oefening in plaats van ${naam}`, autocomplete: 'off' });
+  const zelf = el('form', { hidden: true, onsubmit: e => {
+    e.preventDefault();
+    const tekst = veld.value.trim().replace(/\s+/g, ' ');
+    if (!tekst) { meld('Vul een naam in.'); veld.focus(); return; }
+    const vol = metSoort(oef, tekst), n = lijst.find(x => x.toLowerCase() === vol.toLowerCase()) ?? vol;
+    if (staatErAl(t, dag, i, n)) { meld('Deze oefening staat al in je training van vandaag.'); veld.focus(); return; }
+    doe(n);
+  } }, veld, el('button', { type: 'submit', class: 'link' }, 'Oefening gebruiken'));
+  return el('div', {}, el('label', { class: 'swap mut' }, 'Wissel ', el('select', { 'data-focus': `${f}w`, onchange: e => {
+    if (e.target.value) { doe(e.target.value); return; }
+    zelf.hidden = false; veld.focus();
+  } }, keuzes.map(n => el('option', { value: n, selected: n === naam }, kaleNaam(n))), el('option', { value: '' }, 'Zelf intypen…'))), zelf);
+}
+
 function oefening(ctx, dag, van, i) {
   const { t } = ctx, oef = dag.oef[i], naam = oefNaam(t, dag, i), bw = blokWeekOp(t, van, dag.id), hulp = isHulp(oef, naam);
   const sets = aantalSets(oef, bw), rir = doelRir(oef, bw), log = logVoor(t, van, dag, i, sets, rir, bw), kg = kgVoor(t, van, dag, i, log);
   const vorige = vorigeLog(t, dag.id, naam, van), sleutel = logSleutel(van, dag.id, naam), f = `${van}${dag.id}${i}`;
   // Bewaart zonder te hertekenen, zodat het toetsenbord openblijft.
   const zet = fn => ctx.stil(x => { fn(x.trainingen[sleutel] ??= structuredClone(log)); ruimSessie(x, `${van}|${dag.id}`); });
-  const opwarmTekst = k => (k === null ? (oef.soort === 'backoff' ? 'Vul eerst je topset in.' : `Kies iets waarmee je ${oef.lo} tot ${oef.hi} reps haalt en er nog ${rir} over hebt.`)
+  const opwarmTekst = k => (k === null ? (volgtTopset(t, dag, i) ? 'Vul eerst je topset in.' : `Kies iets waarmee je ${oef.lo} tot ${oef.hi} reps haalt en er nog ${rir} over hebt.`)
     : k >= 10 && i < 3 && !hulp && oef.soort !== 'backoff' ? `Opwarmen: ${opwarmen(k, oef.stap).map(([a, b]) => `${nl(a)} kg × ${b}`).join(', ')}` : '');
   const warm = mut(opwarmTekst(kg));
   const kgVeld = el('input', { type: 'number', inputmode: 'decimal', min: 0, max: 1000, step: 'any', value: kg ?? '', placeholder: 'kies', id: `${f}kg`, 'data-focus': `${f}kg`, 'data-kg': i,
@@ -109,12 +129,12 @@ function oefening(ctx, dag, van, i) {
     }, { class: `set${klaar ? ' ok' : ''}`, 'aria-pressed': String(klaar), 'aria-label': `${naam}, set ${j + 1} ${klaar ? 'klaar' : 'afvinken'}`, 'data-focus': `${f}k${j}` }));
   });
   const c = kaart(el('h3', {}, naam), mut(`${log.reps.length} ${log.reps.length === 1 ? 'set' : 'sets'} · ${oef.lo === oef.hi ? oef.lo : `${oef.lo}–${oef.hi}`} reps · ${rir} RIR · ${nl(oef.rust)} min rust`),
-    naam !== oef.naam ? el('p', { class: 'cue' }, `Alternatief voor ${oef.naam}.`) : oef.tip && el('p', { class: 'cue' }, oef.tip),
+    naam !== oef.naam ? el('p', { class: 'cue' }, `Alternatief voor ${kaleNaam(oef.naam)}.`) : oef.tip && el('p', { class: 'cue' }, oef.tip),
     vorige && mut(`${datumTekst(vorige.datum)}: ${nl(vorige.kg)} kg × ${vorige.reps.join(', ')}`),
     el('div', { class: 'row kg' }, el('label', { for: `${f}kg` }, hulp ? 'Hulpgewicht' : oef.soort === 'eigen' && naam === oef.naam ? 'Extra gewicht' : 'Gewicht'), el('span', {}, kgVeld, ' kg')),
     warm, rijen, rekPartials(oef, bw) && el('p', { class: 'next' }, el('b', {}, 'Laatste set: '), 'na je laatste volledige rep nog halve reps in de gerekte stand.'),
     advies(t, oef, naam, log, kg),
-    oef.alt.length > 0 && el('label', { class: 'swap mut' }, 'Wissel ', el('select', { 'data-focus': `${f}w`, onchange: e => ctx.wijzig(x => wissel(x, van, dag, i, e.target.value)) }, [oef.naam, ...oef.alt].map(o => el('option', { selected: o === naam }, o)))));
+    wisselKeuze(ctx, dag, van, i));
   return c;
 }
 

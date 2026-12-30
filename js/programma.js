@@ -78,6 +78,19 @@ export const STANDAARD = [
   ] },
 ];
 
+const BORST = ['Incline dumbbell press', 'Dumbbell bench press', 'Machine chest press', 'Smith machine bench press'];
+const ACHTERVOEGSEL = { topset: ': topset', backoff: ': back-off' };
+/** Naam zonder ': topset' of ': back-off'. */
+export const kaleNaam = naam => naam.replace(/: (topset|back-off)$/, '');
+/** Topset en back-off van dezelfde oefening houden elk hun eigen naam, en dus hun eigen logboek. */
+export const metSoort = (oef, naam) => kaleNaam(naam) + (ACHTERVOEGSEL[oef.soort] ?? '');
+/** Keuzes om naar te wisselen: eerst de eigen alternatieven, dan alles voor dezelfde spier. Staat los van het bewaarde schema. */
+export function varianten(oef) {
+  const zelfdeSpier = STANDAARD.flatMap(d => d.oef).filter(o => o.spier === oef.spier)
+    .flatMap(o => [o.naam, ...o.alt.filter(a => !o.hulp?.includes(a))]); // hulpgewicht werkt enkel bij de eigen oefening
+  return [...new Set([oef.naam, ...oef.alt, ...(oef.spier === 'Borst' ? BORST : []), ...zelfdeSpier].map(n => metSoort(oef, n)))];
+}
+
 /** Week binnen het blok van 6 weken. */
 export const blokWeek = week => ((week - 1) % 6 + 6) % 6 + 1;
 export const doelRir = (oef, bw) => (bw === 1 ? 3 : bw === 2 ? 2 : bw === 6 ? 4 : oef.rir);
