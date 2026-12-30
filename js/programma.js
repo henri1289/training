@@ -91,10 +91,14 @@ export function varianten(oef) {
   return [...new Set([oef.naam, ...oef.alt, ...(oef.spier === 'Borst' ? BORST : []), ...zelfdeSpier].map(n => metSoort(oef, n)))];
 }
 
+/** Alle namen die de app kent, als suggesties bij het toevoegen. */
+export const alleNamen = () => [...new Set([...BORST, ...STANDAARD.flatMap(d => d.oef).flatMap(o => [kaleNaam(o.naam), ...o.alt])])];
+export const extraOef = (naam, sets, lo, hi) => ({ naam, sets, lo, hi, rir: 1, rust: 2, spier: 'Overig', stap: 2.5, kg: null, soort: 'gewoon', tip: '', alt: [], extra: true });
+
 /** Week binnen het blok van 6 weken. */
 export const blokWeek = week => ((week - 1) % 6 + 6) % 6 + 1;
 export const doelRir = (oef, bw) => (bw === 1 ? 3 : bw === 2 ? 2 : bw === 6 ? 4 : oef.rir);
-export const aantalSets = (oef, bw) => (bw === 6 ? Math.ceil(oef.sets / 2) : oef.sets);
+export const aantalSets = (oef, bw) => (bw === 6 && !oef.extra ? Math.ceil(oef.sets / 2) : oef.sets);
 export const rekPartials = (oef, bw) => bw === 5 && oef.rir === 0;
 export function setsPerSpier(dagen) {
   const uit = {};

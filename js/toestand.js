@@ -13,6 +13,7 @@ export const nieuw = () => ({
   schema: structuur(STANDAARD), schemaNr: 0, wissels: {},
   trainingen: {}, // [datum|dagId|oefening] -> sets
   sessies: {}, // [datum|dagId] -> de training zoals ze toen was, zodat latere wijzigingen het verleden niet veranderen
+  extra: {}, // [datum|dagId] -> oefeningen die je zelf die dag toevoegde
   loops: {}, verplaatst: {}, metingen: {}, stappenOm: null, laatsteBackup: null,
 });
 const structuur = x => JSON.parse(JSON.stringify(x));
@@ -77,12 +78,15 @@ export function importeer(tekst) {
   eis(Array.isArray(d.lifts) && d.lifts.every(l => obj(l) && str(l.naam) && num(l.nu) && num(l.doel)));
   eis(d.testloop === null || (obj(d.testloop) && num(d.testloop.km) && num(d.testloop.min) && isDatum(d.testloop.datum)));
   eis(obj(t.lopen) && Array.isArray(t.lopen.dagen) && t.lopen.dagen.every(dag) && (t.lopen.lang === null || dag(t.lopen.lang)));
+  const geldigeOef = (o, i) => obj(o) && (o.soort !== 'backoff' || i > 0) && str(o.naam) && str(o.spier) && str(o.tip) && str(o.soort) && [o.sets, o.lo, o.hi, o.rir, o.rust, o.stap].every(num)
+    && numOfNull(o.kg) && Array.isArray(o.alt) && o.alt.every(str) && (o.hulp === undefined || (Array.isArray(o.hulp) && o.hulp.every(str)))
+    && (o.gekozen === undefined || str(o.gekozen)) && (o.kgNr === undefined || num(o.kgNr));
   const geldigeDag = s => obj(s) && str(s.id) && str(s.naam) && str(s.focus) && dag(s.dag) && Array.isArray(s.oef)
-    && s.oef.every((o, i) => obj(o) && (o.soort !== 'backoff' || i > 0) && str(o.naam) && str(o.spier) && str(o.tip) && str(o.soort) && [o.sets, o.lo, o.hi, o.rir, o.rust, o.stap].every(num)
-      && numOfNull(o.kg) && Array.isArray(o.alt) && o.alt.every(str) && (o.hulp === undefined || (Array.isArray(o.hulp) && o.hulp.every(str)))
-      && (o.gekozen === undefined || str(o.gekozen)) && (o.kgNr === undefined || num(o.kgNr)));
+    && s.oef.every(geldigeOef);
   eis(Array.isArray(t.schema) && t.schema.every(geldigeDag) && num(t.schemaNr) && (t.stappenOm === null || str(t.stappenOm)));
-  for (const k of ['wissels', 'trainingen', 'sessies', 'loops', 'verplaatst', 'metingen']) eis(obj(t[k]));
+  t.extra ??= {}; // oudere gegevens kennen dit nog niet
+  for (const k of ['extra', 'wissels', 'trainingen', 'sessies', 'loops', 'verplaatst', 'metingen']) eis(obj(t[k]));
+  eis(waarden(t.extra, l => Array.isArray(l) && l.every(o => geldigeOef(o, 0) && o.extra === true)));
   eis(waarden(t.wissels, str) && waarden(t.verplaatst, x => x === 'overgeslagen' || isDatum(x)));
   eis(waarden(t.trainingen, l => obj(l) && numOfNull(l.kg) && Array.isArray(l.reps) && l.reps.every(numOfNull)
     && Array.isArray(l.klaar) && l.klaar.length === l.reps.length && num(l.rir) && num(l.week)));
@@ -111,9 +115,9 @@ export function dagPlan(t, datum) {
   const cfg = loopCfg(t), week = weekNr(cfg.start, datum);
   const kmOp = d => t.loops[d]?.km ?? loopKm(weekNr(cfg.start, d), dagIndex(d), cfg);
   const blijft = id => !t.verplaatst[`${datum}|${id}`];
-  const gedaan = Object.keys(t.sessies).filter(k => k.startsWith(`${datum}|`)).map(k => t.sessies[k].dag);
+  const gedaan = Object.keys(t.sessies).filter(k => k.startsWith(`${datum}|`) && !k.endsWith(`|${EXTRA}`)).map(k => t.sessies[k].dag);
   const gepland = gymDagen(t, week).filter(d => d.dag === dagIndex(datum));
-  const gym = (gedaan.length ? gedaan : gepland).filter(d => blijft(d.id)).map(dag => ({ dag, van: datum }));
+  const gym = (gedaan.length ? gedaan : gepland).filter(d => blijft(d.id)).map(dag => ({ dag: metExtra(t, dag, datum), van: datum }));
   const loops = blijft('loop') && kmOp(datum) ? [{ van: datum, km: kmOp(datum) }] : [];
   for (const [k, naar] of Object.entries(t.verplaatst)) {
     if (naar !== datum) continue;
@@ -121,9 +125,27 @@ export function dagPlan(t, datum) {
     if (id === 'loop' && kmOp(van)) loops.push({ van, km: kmOp(van) });
     else if (dag) gym.push({ dag, van });
   }
+  if (t.extra[`${datum}|${EXTRA}`]) gym.push({ dag: metExtra(t, extraDag(datum), datum), van: datum });
   return { gym, loops, loopKm: loops.reduce((n, l) => n + l.km, 0), week };
 }
-const zoekDag = (t, id, van) => t.sessies[`${van}|${id}`]?.dag ?? t.schema.find(d => d.id === id);
+function zoekDag(t, id, van) {
+  const dag = id === EXTRA ? extraDag(van) : t.sessies[`${van}|${id}`]?.dag ?? t.schema.find(d => d.id === id);
+  return dag && metExtra(t, dag, van);
+}
+
+// --- zelf toegevoegde oefeningen: staan altijd achteraan en nooit in een sessie ---
+export const EXTRA = 'extra';
+/** Training op een dag zonder gym, die enkel uit toegevoegde oefeningen bestaat. */
+export const extraDag = datum => ({ id: EXTRA, naam: 'Extra training', focus: 'zelf gekozen', dag: dagIndex(datum), oef: [] });
+const metExtra = (t, dag, van) => ({ ...dag, oef: [...dag.oef, ...(t.extra[`${van}|${dag.id}`] ?? [])] });
+export function voegOefToe(t, van, dagId, oef) { (t.extra[`${van}|${dagId}`] ??= []).push(oef); }
+/** Haalt een toegevoegde oefening weg, samen met haar sets van die dag. */
+export function verwijderOef(t, van, dagId, naam) {
+  const k = `${van}|${dagId}`, rest = t.extra[k].filter(o => o.naam !== naam);
+  if (rest.length) t.extra[k] = rest; else delete t.extra[k];
+  delete t.trainingen[logSleutel(van, dagId, naam)];
+  ruimSessie(t, k);
+}
 export const blokWeekOp = (t, van, dagId) => t.sessies[`${van}|${dagId}`]?.bw ?? blokWeekVoor(weekNr(t.profiel.start, van), loopCfg(t));
 
 export function vervangSchema(t, dagen) {
@@ -143,7 +165,7 @@ export function vinkAf(t, { dag, van, i, sets, rir, bw, j, kg, reps, aan }) {
   const sessie = `${van}|${dag.id}`;
   const l = t.trainingen[logSleutel(van, dag.id, oefNaam(t, dag, i))] ??= { kg: null, reps: Array(sets).fill(null), klaar: Array(sets).fill(false), rir, week: bw };
   l.kg = kg; l.reps[j] = reps; l.klaar[j] = aan; l.nr = t.schemaNr;
-  if (aan) t.sessies[sessie] ??= { bw, dag: { ...structuur(dag), oef: dag.oef.map((o, n) => ({ ...structuur(o), gekozen: oefNaam(t, dag, n) })) } };
+  if (aan) t.sessies[sessie] ??= { bw, dag: { ...structuur(dag), oef: dag.oef.filter(o => !o.extra).map((o, n) => ({ ...structuur(o), gekozen: oefNaam(t, dag, n) })) } };
   else ruimSessie(t, sessie);
 }
 /** Een training zonder enige afgevinkte set is niet gedaan. */

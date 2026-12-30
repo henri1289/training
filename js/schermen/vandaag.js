@@ -1,8 +1,8 @@
-import { el, knop, kaart, mut, nl, datumTekst, DAGEN, DAGNAMEN, getalUit, meld, plak, startTimer, stopTimer, logVoor, kgVoor } from '../ui.js';
+import { el, knop, kaart, mut, nl, datumTekst, DAGEN, DAGNAMEN, bevestigKnop, getalUit, meld, plak, startTimer, stopTimer, logVoor, kgVoor } from '../ui.js';
 import { dagIndex, maandagVan, plusDagen } from '../datum.js';
-import { aantalSets, doelRir, kaleNaam, metSoort, rekPartials, varianten } from '../programma.js';
+import { aantalSets, alleNamen, doelRir, extraOef, kaleNaam, metSoort, rekPartials, varianten } from '../programma.js';
 import { eenRM, isHulp, opwarmen, volgende } from '../kracht.js';
-import { blokWeekOp, dagPlan, isKlaar, laatsteMeting, logSleutel, loopCfg, oefNaam, ruimSessie, staatErAl, vinkAf, voegMetingen, volgtTopset, vorigeLog, wissel, zetLoop } from '../toestand.js';
+import { EXTRA, blokWeekOp, dagPlan, extraDag, isKlaar, laatsteMeting, logSleutel, loopCfg, oefNaam, ruimSessie, staatErAl, verwijderOef, vinkAf, voegMetingen, voegOefToe, volgtTopset, vorigeLog, wissel, zetLoop } from '../toestand.js';
 import { wandelen } from '../doelen.js';
 import { blokWeekVoor } from '../lopen.js';
 
@@ -99,6 +99,30 @@ function wisselKeuze(ctx, dag, van, i) {
   } }, keuzes.map(n => el('option', { value: n, selected: n === naam }, kaleNaam(n))), el('option', { value: '' }, 'Zelf intypen…'))), zelf);
 }
 
+/** Voegt een oefening toe aan deze ene training. */
+function toevoegen(ctx, dag, van) {
+  const { t } = ctx, id = `nieuw${van}${dag.id}`;
+  const gedaan = Object.keys(t.trainingen).map(k => kaleNaam(k.split('|').slice(2).join('|')));
+  const namen = [...new Map([...gedaan, ...alleNamen()].map(n => [n.toLowerCase(), n])).values()].sort();
+  const veld = el('input', { type: 'text', id, maxlength: 50, list: `${id}l`, placeholder: 'Bv. abdominal crunch machine', autocomplete: 'off' });
+  const getal = (label, value, max) => { const v = el('input', { type: 'number', inputmode: 'numeric', min: 1, max, step: 1, value }); return { v, rij: el('div', { class: 'veld' }, el('label', {}, label, ' ', v)) }; };
+  const sets = getal('Sets', 3, 10), lo = getal('Reps van', 8, 100), hi = getal('tot', 12, 100);
+  const form = el('form', { hidden: true, novalidate: true, onsubmit: e => {
+    e.preventDefault();
+    const tekst = veld.value.trim().replace(/\s+/g, ' '), naam = namen.find(n => n.toLowerCase() === tekst.toLowerCase()) ?? tekst;
+    const [s, a, b] = [sets, lo, hi].map(x => getalUit(x.v));
+    if (!naam) { meld('Vul een naam in.'); veld.focus(); return; }
+    if (staatErAl(t, dag, -1, naam)) { meld('Deze oefening staat al in deze training.'); veld.focus(); return; }
+    if (s === null) { meld('Vul 1 tot 10 sets in.'); sets.v.focus(); return; }
+    if (a === null || b === null || b < a) { meld('Vul je reps in van laag naar hoog, bijvoorbeeld 8 tot 12.'); lo.v.focus(); return; }
+    ctx.wijzig(x => voegOefToe(x, van, dag.id, extraOef(naam, s, a, b)));
+    meld(`${naam} toegevoegd.`);
+  } }, el('label', { for: id }, 'Oefening'), veld, el('datalist', { id: `${id}l` }, namen.map(n => el('option', { value: n }))),
+  sets.rij, el('div', { class: 'reeks' }, lo.rij, hi.rij), el('button', { type: 'submit', class: 'hoofd' }, 'Toevoegen'));
+  const open = knop('+ Oefening toevoegen', () => { open.hidden = true; form.hidden = false; veld.focus(); }, { class: 'link', stijl: { margin: 0 } });
+  return kaart(open, form);
+}
+
 function oefening(ctx, dag, van, i) {
   const { t } = ctx, oef = dag.oef[i], naam = oefNaam(t, dag, i), bw = blokWeekOp(t, van, dag.id), hulp = isHulp(oef, naam);
   const sets = aantalSets(oef, bw), rir = doelRir(oef, bw), log = logVoor(t, van, dag, i, sets, rir, bw), kg = kgVoor(t, van, dag, i, log);
@@ -134,7 +158,7 @@ function oefening(ctx, dag, van, i) {
     el('div', { class: 'row kg' }, el('label', { for: `${f}kg` }, hulp ? 'Hulpgewicht' : oef.soort === 'eigen' && naam === oef.naam ? 'Extra gewicht' : 'Gewicht'), el('span', {}, kgVeld, ' kg')),
     warm, rijen, rekPartials(oef, bw) && el('p', { class: 'next' }, el('b', {}, 'Laatste set: '), 'na je laatste volledige rep nog halve reps in de gerekte stand.'),
     advies(t, oef, naam, log, kg),
-    wisselKeuze(ctx, dag, van, i));
+    oef.extra ? bevestigKnop('Verwijderen', () => ctx.wijzig(x => verwijderOef(x, van, dag.id, naam)), { class: 'link', 'aria-label': `${naam} verwijderen` }) : wisselKeuze(ctx, dag, van, i));
   return c;
 }
 
@@ -149,7 +173,7 @@ function verplaatstVanHier(ctx) {
 
 export function tekenVandaag(root, ctx) {
   const { t, datum, vandaag } = ctx, p = dagPlan(t, datum), bw = p.gym[0] ? blokWeekOp(t, p.gym[0].van, p.gym[0].dag.id) : blokWeekVoor(p.week, loopCfg(t));
-  const titel = p.gym[0]?.dag.naam ?? (p.loops.length ? (p.loopKm > 42 ? 'Marathon' : 'Loopdag') : 'Rustdag');
+  const titel = p.gym.find(g => g.dag.id !== EXTRA)?.dag.naam ?? (p.loops.length ? (p.loopKm > 42 ? 'Marathon' : 'Loopdag') : p.gym.length ? 'Extra training' : 'Rustdag');
   root.append(stappenBlok(ctx), ...weekStrip(ctx),
     el('h1', {}, titel), mut(`${datum === vandaag ? 'Vandaag' : datumTekst(datum, { weekday: 'long', day: 'numeric', month: 'long' })}${p.week > 0 ? ` · week ${p.week}, blokweek ${bw} van 6` : ''}`));
   if (datum !== vandaag) root.append(knop('Naar vandaag', () => ctx.kies(vandaag), { class: 'link' }));
@@ -163,10 +187,12 @@ export function tekenVandaag(root, ctx) {
       !klaar && l.km < 42 && verschuif(ctx, l.van, 'loop')));
   }
   p.gym.forEach(({ dag, van }, n) => {
-    if (n) root.append(el('h2', {}, dag.naam));
+    if (n || (dag.id === EXTRA && p.loops.length)) root.append(el('h2', {}, dag.naam));
     if (van !== datum) root.append(mut(`Verplaatst van ${datumTekst(van)}.`));
-    root.append(...dag.oef.map((_, i) => oefening(ctx, dag, van, i)), kaart(el('h3', {}, 'Lukt het niet vandaag?'), verschuif(ctx, van, dag.id)));
+    root.append(...dag.oef.map((_, i) => oefening(ctx, dag, van, i)), toevoegen(ctx, dag, van));
+    if (dag.id !== EXTRA) root.append(kaart(el('h3', {}, 'Lukt het niet vandaag?'), verschuif(ctx, van, dag.id)));
   });
   root.append(...verplaatstVanHier(ctx).filter(Boolean));
   if (!p.gym.length && !p.loops.length) root.append(kaart(el('p', {}, 'Geen training. Een wandeling helpt je aan je stappen.')));
+  if (!p.gym.length) root.append(toevoegen(ctx, extraDag(datum), datum));
 }
