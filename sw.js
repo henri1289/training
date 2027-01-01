@@ -1,4 +1,4 @@
-const VERSIE = '17907e6534', BESTANDEN = ['./','./icons/icon-180.png','./icons/icon-512.png','./index.html','./js/agenda.js','./js/datum.js','./js/doelen.js','./js/invoer.js','./js/kracht.js','./js/lopen.js','./js/main.js','./js/programma.js','./js/schermen/doelen.js','./js/schermen/meer.js','./js/schermen/schema.js','./js/schermen/start.js','./js/schermen/vandaag.js','./js/toestand.js','./js/ui.js','./manifest.webmanifest','./stijl.css'];
+const VERSIE = '9e40d8ac80', BESTANDEN = ['./','./icons/icon-180.png','./icons/icon-512.png','./index.html','./js/agenda.js','./js/datum.js','./js/doelen.js','./js/invoer.js','./js/kleur.js','./js/kracht.js','./js/lopen.js','./js/main.js','./js/programma.js','./js/schermen/doelen.js','./js/schermen/kleuren.js','./js/schermen/meer.js','./js/schermen/schema.js','./js/schermen/start.js','./js/schermen/vandaag.js','./js/toestand.js','./js/ui.js','./manifest.webmanifest','./stijl.css'];
 // De eerste regel wordt gemaakt door maak-versie.sh.
 const NAAM = `training-${VERSIE}`;
 

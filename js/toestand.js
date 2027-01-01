@@ -3,6 +3,7 @@ import { STANDAARD, kaleNaam, metSoort } from './programma.js';
 import { volgende, backoffKg, isHulp } from './kracht.js';
 import { blokWeekVoor, gymIds, loopKm } from './lopen.js';
 import { GRENZEN, voegToe } from './invoer.js';
+import { geldig } from './kleur.js';
 
 export const SLEUTEL = 'trainingsapp.v1';
 
@@ -14,7 +15,7 @@ export const nieuw = () => ({
   trainingen: {}, // [datum|dagId|oefening] -> sets
   sessies: {}, // [datum|dagId] -> de training zoals ze toen was, zodat latere wijzigingen het verleden niet veranderen
   extra: {}, // [datum|dagId] -> oefeningen die je zelf die dag toevoegde
-  loops: {}, verplaatst: {}, metingen: {}, stappenOm: null, laatsteBackup: null,
+  loops: {}, verplaatst: {}, metingen: {}, stappenOm: null, laatsteBackup: null, kleuren: null,
 });
 const structuur = x => JSON.parse(JSON.stringify(x));
 
@@ -84,6 +85,7 @@ export function importeer(tekst) {
   const geldigeDag = s => obj(s) && str(s.id) && str(s.naam) && str(s.focus) && dag(s.dag) && Array.isArray(s.oef)
     && s.oef.every(geldigeOef);
   eis(Array.isArray(t.schema) && t.schema.every(geldigeDag) && num(t.schemaNr) && (t.stappenOm === null || str(t.stappenOm)));
+  if (!geldig(t.kleuren)) t.kleuren = null; // ontbreekt in oudere gegevens; een kapotte kleur mag je gegevens niet kosten
   t.extra ??= {}; // oudere gegevens kennen dit nog niet
   for (const k of ['extra', 'wissels', 'trainingen', 'sessies', 'loops', 'verplaatst', 'metingen']) eis(obj(t[k]));
   eis(waarden(t.extra, l => Array.isArray(l) && l.every(o => geldigeOef(o, 0) && o.extra === true)));

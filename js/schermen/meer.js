@@ -4,6 +4,7 @@ import { raceGeldig } from '../lopen.js';
 import { exporteer, importeer } from '../toestand.js';
 import { maakAgenda } from '../agenda.js';
 import { startKeuzes } from './start.js';
+import { kleurKaart } from './kleuren.js';
 
 export async function maakBackup(ctx) {
   if (await geefBestand(`training-${ctx.vandaag}.json`, exporteer({ ...ctx.t, laatsteBackup: ctx.vandaag }), 'application/json')) {
@@ -40,6 +41,7 @@ export function tekenMeer(root, ctx) {
     kaart(el('h3', {}, 'Apple Gezondheid'), mut('Voer je opdracht uit in de Opdrachten-app en tik daarna op Plakken. Opnieuw plakken telt nooit dubbel.'), knop('Plakken', () => plak(ctx), { class: 'hoofd' }),
       el('details', {}, el('summary', {}, 'Lukt plakken niet?'), mut('Hou het veld ingedrukt en kies Plak.'), tekst, knop('Verwerken', () => verwerkTekst(ctx, tekst.value), { class: 'link' }))),
     backup(ctx),
+    kleurKaart(ctx),
     kaart(el('h3', {}, 'Herinneringen in je agenda'), mut('Zet je trainingen van de komende 6 weken in je agenda. Wijzig je je schema, verwijder dan de oude afspraken en maak het bestand opnieuw.'), el('div', { class: 'veld' }, el('label', { for: 'uur' }, 'Uur'), uur),
       knop('Agendabestand maken', async () => { if (!uur.value) { uur.focus(); return; } if (await geefBestand('training.ics', maakAgenda(ctx.t, vandaag, 6, uur.value), 'text/calendar')) meld('Open het bestand om je trainingen toe te voegen.'); }, { class: 'link' })),
     kaart(el('h3', {}, 'Jouw gegevens'), el('div', { class: 'veld' }, el('label', { for: 'cm' }, 'Lengte'), el('span', {}, cm, ' cm')), el('div', { class: 'veld' }, el('label', { for: 'start' }, 'Start van je schema'), start), mut('Een andere startdatum verschuift je blokken en je loopopbouw. Je geschiedenis blijft.'),

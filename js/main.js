@@ -6,6 +6,7 @@ import { tekenVandaag } from './schermen/vandaag.js';
 import { tekenSchema } from './schermen/schema.js';
 import { tekenDoelen } from './schermen/doelen.js';
 import { tekenMeer } from './schermen/meer.js';
+import { pasToe } from './schermen/kleuren.js';
 
 const SCHERMEN = {
   Vandaag: [tekenVandaag, 'M4 13l3-9 5 16 4-10 2 3h3'],
@@ -29,7 +30,7 @@ const ctx = {
   stil(fn) { fn(t); slaOp(); },
   get beschadigd() { return beschadigd; }, get geblokkeerd() { return !bewaarder.vrij; },
   geefVrij() { bewaarder.geefVrij(); fout = null; teken(); },
-  vervang(n) { bewaarder.geefVrij(); t = n; fout = null; slaOp(); stopTimer(); datum = nu; teken(true); },
+  vervang(n) { bewaarder.geefVrij(); t = n; fout = null; slaOp(); stopTimer(); datum = nu; pasToe(t.kleuren); teken(true); },
   ga(s) { document.getElementById('melding').hidden = true; scherm = s; teken(true); },
   kies(d) { datum = d; teken(); },
 };
@@ -62,6 +63,7 @@ document.addEventListener('visibilitychange', () => {
   const d = vandaag();
   if (d !== nu) { if (datum === nu) datum = d; nu = d; if (t.profiel) teken(); }
 });
+pasToe(t.kleuren);
 teken();
 
 navigator.storage?.persist?.().catch(() => {});
