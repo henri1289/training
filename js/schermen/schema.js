@@ -1,34 +1,13 @@
-import { el, knop, kaart, mut, nl, stapper, bevestigKnop, meld, datumTekst, DAGEN, DAGNAMEN } from '../ui.js';
+import { el, knop, kaart, mut, nl, stapper, datumTekst, DAGEN, DAGNAMEN } from '../ui.js';
 import { maandagVan, plusDagen } from '../datum.js';
-import { STANDAARD, setsPerSpier } from '../programma.js';
+import { setsPerSpier } from '../programma.js';
 import { fases, suggestie, waarschuwing } from '../lopen.js';
-import { dagPlan, loopCfg, vervangSchema } from '../toestand.js';
-import { leesSchema, maakDagen } from '../invoer.js';
+import { dagPlan, loopCfg } from '../toestand.js';
+import { inladen } from './inladen.js';
 
 const BEEN = new Set(['Quads', 'Hamstrings']);
-/** Dagen met beenoefeningen. Bij een ingeladen schema zijn spieren onbekend en telt geen enkele dag. */
+/** Dagen met beenoefeningen. */
 const beendagen = t => t.schema.filter(d => d.oef.some(o => BEEN.has(o.spier))).map(d => d.dag);
-
-const gebruik = (ctx, dagen, tekst) => { ctx.wijzig(t => vervangSchema(t, dagen)); meld(tekst); };
-
-function inladen(ctx) {
-  const veld = el('textarea', { id: 'schematekst', placeholder: 'ma; Bench press; 3; 6-8; 1; 50\nma; Row; 3; 8-10; 1; 40\nwo; Squat; 3; 5; 2;', spellcheck: 'false', autocapitalize: 'off' });
-  const lijst = el('ul', { class: 'regels', 'aria-live': 'polite' });
-  const bewaar = knop('Schema gebruiken', () => gebruik(ctx, maakDagen(leesSchema(veld.value)), 'Je nieuwe schema staat klaar. Je geschiedenis blijft bewaard.'), { class: 'hoofd', disabled: true });
-  const kijk = () => {
-    const r = leesSchema(veld.value);
-    bewaar.disabled = !r.length || r.some(x => x.fout);
-    lijst.replaceChildren(...r.map(x => el('li', {}, x.fout ? el('p', { class: 'fout' }, `Regel ${x.regel}: ${x.fout}`)
-      : `${DAGEN[x.dag]}: ${x.oef.naam}, ${x.oef.sets} × ${x.oef.lo === x.oef.hi ? x.oef.lo : `${x.oef.lo}–${x.oef.hi}`}, ${x.oef.rir} RIR${x.oef.kg === null ? '' : `, ${nl(x.oef.kg)} kg`}`)));
-  };
-  veld.addEventListener('input', kijk);
-  const bestand = el('input', { type: 'file', accept: '.csv,.txt,text/plain,text/csv', id: 'schemabestand', onchange: async () => {
-    try { veld.value = await bestand.files[0].text(); kijk(); } catch { meld('Dit bestand kon niet gelezen worden.'); }
-  } });
-  return kaart(el('label', { for: 'schematekst' }, el('h3', {}, 'Schema inladen')), mut('Eén oefening per regel: dag; oefening; sets; reps; RIR; kg. RIR en kg mogen leeg zijn.'), veld,
-    el('div', { class: 'veld' }, el('label', { for: 'schemabestand' }, 'Of kies een bestand'), bestand), lijst, bewaar,
-    bevestigKnop('Startschema terugzetten', () => gebruik(ctx, STANDAARD, 'Het startschema staat terug.'), { class: 'link' }));
-}
 
 export function tekenSchema(root, ctx) {
   const { t, datum } = ctx, { dagen, lang } = t.lopen, n = dagen.length, cfg = loopCfg(t);
@@ -47,5 +26,5 @@ export function tekenSchema(root, ctx) {
       p.loops.map(l => el('div', {}, l.km > 42 ? 'Marathon' : `Lopen, ${nl(l.km)} km`)), !p.gym.length && !p.loops.length && 'Rust')))),
     el('h2', {}, t.doelen.race ? 'Tot aan de marathon' : 'Je fases'), kaart(fases(cfg).map(f => el('div', { class: 'phase' }, el('span', { class: 'mut' }, datumTekst(f.datum)), el('span', {}, el('b', {}, f.naam), el('div', { class: 'mut' }, f.tekst))))),
     el('h2', {}, 'Werksets per spier'), kaart(spieren.map(([s, x]) => el('div', { class: 'vol' }, el('span', {}, s), el('i', { stijl: { width: `${x / max * 100}%` } }), el('b', {}, String(x)))), mut('In een gewone week, alleen sets die de spier rechtstreeks trainen.')),
-    inladen(ctx));
+    el('h2', { id: 'inladen' }, 'Schema aanpassen'), ...inladen(ctx));
 }

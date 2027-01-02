@@ -86,9 +86,34 @@ export const kaleNaam = naam => naam.replace(/: (topset|back-off)$/, '');
 export const metSoort = (oef, naam) => kaleNaam(naam) + (ACHTERVOEGSEL[oef.soort] ?? '');
 /** Keuzes om naar te wisselen: eerst de eigen alternatieven, dan alles voor dezelfde spier. Staat los van het bewaarde schema. */
 export function varianten(oef) {
+  if (oef.soort === 'lichaam') return [oef.naam, ...oef.alt]; // telt tijd of herhalingen, geen gewicht
   const zelfdeSpier = STANDAARD.flatMap(d => d.oef).filter(o => o.spier === oef.spier)
     .flatMap(o => [o.naam, ...o.alt.filter(a => !o.hulp?.includes(a))]); // hulpgewicht werkt enkel bij de eigen oefening
   return [...new Set([oef.naam, ...oef.alt, ...(oef.spier === 'Borst' ? BORST : []), ...zelfdeSpier].map(n => metSoort(oef, n)))];
+}
+
+// De volgorde telt: 'plank shoulder taps' is buik, en 'leg extension' geen triceps.
+const SPIEREN = [
+  ['Cardio', /cardio|loopband|treadmill|\bbike|fiets|rowing machine|roei|stair|elliptical|crosstrainer|\brun(ning)?\b/],
+  ['Buik', /plank|dead ?bug|crunch|(leg|knee) raise|twist|sit-?up|\babs?\b|abdom|hollow|mountain climber|buik|v-?up|flutter|woodchop/],
+  ['Hamstrings', /romanian|\brdl|leg curl|hamstring|good ?morning|nordic|stiff/],
+  ['Kuiten', /\bcal(f|ves)|kuit/],
+  ['Billen', /hip thrust|glute|abduct|\bbil/],
+  ['Quads', /squat|leg press|leg extension|lunge|step-?up|\bquad/],
+  ['Triceps', /tricep|skull|push-?down|overhead .*extension|close.grip|kickback/],
+  ['Biceps', /curl|bicep|hammer/],
+  ['Zijschouder', /(lateral|side) raise|zijwaarts/],
+  ['Schouder', /shoulder|overhead press|\bohp\b|arnold|military|front raise|face ?pull|rear delt|reverse fl|upright|schouder/],
+  ['Rug', /\brows?\b|pull-?down|pull-?up|chin-?up|\blats?\b|pullover|deadlift|back extension|\brug\b|shrug/],
+  ['Borst', /bench|chest|press|\bfl(y|ye|ies)\b|\bdips?\b|push-?up|\bpec|borst/],
+];
+const MET_GEWICHT = /weight|dumb|barbell|kabel|cable|machine|kettle|gewicht|assisted/, LICHAAM = /plank|dead ?bug|raise|twist|sit-?up|crunch|hollow|climber|v-?up|flutter|push-?up|burpee|jump/, EIGEN = /pull-?ups?|chin-?ups?|\bdips?\b/;
+/** Schat spiergroep en soort uit de naam. Kent de app de oefening al, dan komen tip en alternatieven mee. */
+export function herken(naam) {
+  const n = naam.toLowerCase(), bekend = STANDAARD.flatMap(d => d.oef).find(o => kaleNaam(o.naam).toLowerCase() === n);
+  const spier = bekend?.spier ?? SPIEREN.find(([, re]) => re.test(n))?.[0] ?? 'Overig';
+  const soort = MET_GEWICHT.test(n) ? 'gewoon' : EIGEN.test(n) ? 'eigen' : spier !== 'Zijschouder' && spier !== 'Kuiten' && spier !== 'Schouder' && LICHAAM.test(n) ? 'lichaam' : 'gewoon';
+  return { spier, soort, rust: spier === 'Buik' ? 1 : 2, stap: bekend?.stap ?? (/dumbbell/.test(n) ? 2 : ['Zijschouder', 'Biceps'].includes(spier) ? 1 : 2.5), tip: bekend?.tip ?? '', alt: bekend?.alt ?? [], hulp: bekend?.hulp };
 }
 
 /** Alle namen die de app kent, als suggesties bij het toevoegen. */
@@ -102,6 +127,6 @@ export const aantalSets = (oef, bw) => (bw === 6 && !oef.extra ? Math.ceil(oef.s
 export const rekPartials = (oef, bw) => bw === 5 && oef.rir === 0;
 export function setsPerSpier(dagen) {
   const uit = {};
-  for (const d of dagen) for (const o of d.oef) uit[o.spier] = (uit[o.spier] || 0) + o.sets;
+  for (const d of dagen) for (const o of d.oef) if (o.spier !== 'Cardio') uit[o.spier] = (uit[o.spier] || 0) + o.sets;
   return uit;
 }

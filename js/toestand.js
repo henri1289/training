@@ -81,7 +81,7 @@ export function importeer(tekst) {
   eis(obj(t.lopen) && Array.isArray(t.lopen.dagen) && t.lopen.dagen.every(dag) && (t.lopen.lang === null || dag(t.lopen.lang)));
   const geldigeOef = (o, i) => obj(o) && (o.soort !== 'backoff' || i > 0) && str(o.naam) && str(o.spier) && str(o.tip) && str(o.soort) && [o.sets, o.lo, o.hi, o.rir, o.rust, o.stap].every(num)
     && numOfNull(o.kg) && Array.isArray(o.alt) && o.alt.every(str) && (o.hulp === undefined || (Array.isArray(o.hulp) && o.hulp.every(str)))
-    && (o.gekozen === undefined || str(o.gekozen)) && (o.kgNr === undefined || num(o.kgNr));
+    && (o.gekozen === undefined || str(o.gekozen)) && (o.kgNr === undefined || num(o.kgNr)) && [undefined, 'sec', 'min'].includes(o.eenheid);
   const geldigeDag = s => obj(s) && str(s.id) && str(s.naam) && str(s.focus) && dag(s.dag) && Array.isArray(s.oef)
     && s.oef.every(geldigeOef);
   eis(Array.isArray(t.schema) && t.schema.every(geldigeDag) && num(t.schemaNr) && (t.stappenOm === null || str(t.stappenOm)));
@@ -105,8 +105,9 @@ export const loopCfg = t => ({ start: t.profiel.start, race: t.doelen.race, ...t
 function gymDagen(t, week) {
   if (week < 1) return [];
   const ids = gymIds(week, loopCfg(t));
-  // Een eigen schema heeft andere ids: dan blijven de eerste dagen over.
-  return t.schema.some(d => ids.includes(d.id)) ? t.schema.filter(d => ids.includes(d.id)) : ids.length === 4 ? t.schema : t.schema.slice(0, ids.length);
+  if (ids.length === 4) return t.schema;
+  // Een (deels) eigen schema heeft andere ids: dan blijven de eerste dagen over.
+  return STANDAARD.every(s => t.schema.some(d => d.id === s.id)) ? t.schema.filter(d => ids.includes(d.id)) : t.schema.slice(0, ids.length);
 }
 
 /**
@@ -153,8 +154,18 @@ export const blokWeekOp = (t, van, dagId) => t.sessies[`${van}|${dagId}`]?.bw ??
 export function vervangSchema(t, dagen) {
   t.schemaNr += 1; t.schema = structuur(dagen); t.wissels = {};
   // Een gewicht dat je zelf opgeeft, telt tot je de oefening opnieuw gedaan hebt.
-  for (const d of t.schema) for (const o of d.oef) if (o.kg !== null && o.soort !== 'eigen') o.kgNr = t.schemaNr;
+  merkGewicht(t, t.schema);
   for (const k of Object.keys(t.verplaatst)) if (!k.endsWith('|loop') && !t.sessies[k]) delete t.verplaatst[k];
+}
+
+const merkGewicht = (t, dagen) => { for (const d of dagen) for (const o of d.oef) if (o.kg !== null && !['eigen', 'lichaam'].includes(o.soort)) o.kgNr = t.schemaNr; };
+/** Vervangt enkel de weekdagen die in `dagen` of `rust` staan. Andere dagen houden hun oefeningen, wissels en gewichten. */
+export function voegDagenIn(t, dagen, rust) {
+  const weg = new Set([...dagen.map(d => d.dag), ...rust]), oud = new Set(t.schema.filter(d => weg.has(d.dag)).map(d => d.id)), nieuwe = structuur(dagen);
+  t.schemaNr += 1; merkGewicht(t, nieuwe);
+  t.schema = [...t.schema.filter(d => !weg.has(d.dag)), ...nieuwe].sort((a, b) => a.dag - b.dag);
+  for (const k of Object.keys(t.wissels)) if (oud.has(k.slice(0, k.lastIndexOf('.')))) delete t.wissels[k];
+  for (const k of Object.keys(t.verplaatst)) if (oud.has(k.slice(11)) && !t.sessies[k]) delete t.verplaatst[k];
 }
 
 // --- logboek ---

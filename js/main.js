@@ -33,6 +33,8 @@ const ctx = {
   vervang(n) { bewaarder.geefVrij(); t = n; fout = null; slaOp(); stopTimer(); datum = nu; pasToe(t.kleuren); teken(true); },
   ga(s) { document.getElementById('melding').hidden = true; scherm = s; teken(true); },
   kies(d) { datum = d; teken(); },
+  /** Hertekent enkel als het schemascherm openstaat; een foto lezen kan doorlopen terwijl je elders kijkt. */
+  hertekenSchema() { if (scherm === 'Schema') teken(); },
 };
 
 let backupWeg = false, wachtend = null;

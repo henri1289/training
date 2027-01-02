@@ -1,4 +1,5 @@
 import { isDatum } from './datum.js';
+import { herken } from './programma.js';
 
 const DAGEN = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
 const DAGNAAM = ['Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag', 'Zaterdag', 'Zondag'];
@@ -20,7 +21,7 @@ function leesRegel(tekst) {
   if (Number.isNaN(rir)) return fout('RIR moet tussen 0 en 5 liggen.');
   const kg = kgT === '' ? null : getal(kgT);
   if (Number.isNaN(kg) || kg > 1000) return fout('Gewicht moet een getal in kg zijn.');
-  return { dag, fout: null, oef: { naam, sets, lo, hi, rir, rust: 2, spier: 'Overig', stap: 2.5, kg, soort: 'gewoon', tip: '', alt: [] } };
+  return { dag, fout: null, oef: { naam, sets, lo, hi, rir, rust: 2, spier: herken(naam).spier, stap: 2.5, kg, soort: 'gewoon', tip: '', alt: [] } };
 }
 
 const zelfde = (a, b) => a.dag === b.dag && a.oef.naam.toLowerCase() === b.oef.naam.toLowerCase();
