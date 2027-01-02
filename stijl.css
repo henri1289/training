@@ -65,3 +65,11 @@ body.bezig-start nav{display:none}
 .naamrij{display:flex;gap:8px;margin-bottom:8px}.naamrij>input,.naamrij>select{flex:1;min-width:0;max-width:none}.naamrij button{flex:none;width:44px;height:44px;border-radius:12px;background:var(--bg);font-size:1.25rem}
 .nakijk{border-top:1px solid var(--line);padding:12px 0}.vakken{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.vakken label{font-size:.8125rem;color:var(--mut)}.vakken input,.vakken select{display:block;width:100%;max-width:none;color:var(--ink);font-size:1rem;text-align:center;padding:0 4px}
 #nakijken{scroll-margin-top:24px}
+.weeknav h2{margin:0;text-align:center}.card .weeknav button{background:var(--bg)}.weeknav button:disabled{opacity:.3}
+.telling{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0;text-align:center}.telling b,.telling span{display:block}
+.maand{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;row-gap:2px}.maand>span{padding-bottom:4px}.maand button{min-height:48px;padding:0;display:grid;place-items:center;border-radius:12px}
+.bol{display:grid;place-items:center;width:min(38px,11vw);aspect-ratio:1;border-radius:50%;font-style:normal;font-variant-numeric:tabular-nums;color:var(--mut)}
+.bol.gym{background:var(--btn);color:var(--btnink);font-weight:700}.bol.loop{box-shadow:inset 0 0 0 3px var(--blue);color:var(--ink);font-weight:700}
+.bol.gym.loop{width:min(30px,8.7vw);color:var(--btnink);box-shadow:0 0 0 2px var(--card),0 0 0 5px var(--blue)}
+.maand .nu .bol:not(.gym):not(.loop){color:var(--ink);font-weight:700}.maand .nu::after{content:'';width:5px;height:5px;border-radius:50%;background:var(--ink);margin-top:-3px}
+.legende{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;margin-top:12px}.legende span{display:flex;align-items:center;gap:8px}.legende .bol{width:18px}.legende .bol.gym.loop{width:12px}

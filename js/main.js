@@ -4,13 +4,15 @@ import { el, knop, stopTimer, hervatTimer } from './ui.js';
 import { tekenStart } from './schermen/start.js';
 import { tekenVandaag } from './schermen/vandaag.js';
 import { tekenSchema } from './schermen/schema.js';
+import { tekenKalender } from './schermen/kalender.js';
 import { tekenDoelen } from './schermen/doelen.js';
 import { tekenMeer } from './schermen/meer.js';
 import { pasToe } from './schermen/kleuren.js';
 
 const SCHERMEN = {
   Vandaag: [tekenVandaag, 'M4 13l3-9 5 16 4-10 2 3h3'],
-  Schema: [tekenSchema, 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'],
+  Schema: [tekenSchema, 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01'],
+  Kalender: [tekenKalender, 'M4 6h16v14H4zM8 3v4M16 3v4M9 14l2 2 4-4'],
   Doelen: [tekenDoelen, 'M5 21V4h13l-3 4 3 4H5'],
   Meer: [tekenMeer, 'M5 12h.01M12 12h.01M19 12h.01'],
 };
@@ -33,6 +35,7 @@ const ctx = {
   vervang(n) { bewaarder.geefVrij(); t = n; fout = null; slaOp(); stopTimer(); datum = nu; pasToe(t.kleuren); teken(true); },
   ga(s) { document.getElementById('melding').hidden = true; scherm = s; teken(true); },
   kies(d) { datum = d; teken(); },
+  herteken() { teken(); },
   /** Hertekent enkel als het schemascherm openstaat; een foto lezen kan doorlopen terwijl je elders kijkt. */
   hertekenSchema() { if (scherm === 'Schema') teken(); },
 };
